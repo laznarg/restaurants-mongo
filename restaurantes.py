@@ -45,3 +45,10 @@ def get_neighborhoods():
     return list(
         neighborhoods.find({}, {"_id": 0})
     )
+    
+@app.get("/restaurants/{id}/grades")
+def get_grades(id):
+    resultado = restaurants.find_one({
+        "_id": ObjectId(id)
+    })
+    return resultado["grades"]
