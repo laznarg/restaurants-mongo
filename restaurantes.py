@@ -25,6 +25,10 @@ def post_restaurants(restaurant: Restaurant):
     })
     return new_restaurant | {"_id": str(new_restaurant["_id"])} 
 
+@app.delete("/restaurants/{id}")
+def delete_restaurant(id):
+    restaurants.delete_one({"_id": id})
+
 
 @app.get("/neighborhoods")
 def get_neighborhoods():
