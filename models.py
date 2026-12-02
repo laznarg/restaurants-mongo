@@ -7,6 +7,13 @@ class Address(BaseModel):
     street: str
     zipcode: str
 
+class AddressUpdate(BaseModel):
+    building: str | None = None
+    coord: list[float] | None = None
+    street: str | None = None
+    zipcode: str | None = None
+
+
 
 class Restaurant(BaseModel):
     name: str
@@ -14,9 +21,10 @@ class Restaurant(BaseModel):
     cuisine: str
     address : Address
     
-    
-"""
-    restaurant_id: str
-    address: Address
-    grades: list[dict] = Field(default_factory=list)
-"""
+
+
+class RestaurantUpdate(BaseModel):
+    name: str | None = None
+    borough: str | None = None
+    cuisine: str | None = None
+    address : AddressUpdate | None = None
