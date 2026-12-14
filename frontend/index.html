@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sanitaurante · Restaurantes de Nueva York</title>
+  <meta name="description" content="Busca restaurantes de Nueva York y consulta sus inspecciones sanitarias.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/">
+      <span class="brand-mark" aria-hidden="true">A</span>
+      <span class="brand-text">Sanitaurante</span>
+    </a>
+    <nav class="mainnav" aria-label="Secciones">
+      <a href="#/" data-nav="explore">Explorar</a>
+      <a href="#/rankings" data-nav="rankings">Rankings</a>
+      <a href="#/admin" data-nav="admin" class="admin-only">Administración</a>
+    </nav>
+    <div class="session">
+      <button type="button" class="btn btn-ghost" id="login-open">Acceso administrador</button>
+      <span class="admin-only session-user" id="session-user"></span>
+      <button type="button" class="btn btn-ghost admin-only" id="logout">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main id="app">
+    <!-- Explorar: panel + mapa -->
+    <section class="view view-explore" id="view-explore" aria-label="Explorar restaurantes">
+      <aside class="panel" id="panel">
+        <div class="panel-pane" id="pane-list">
+          <form class="filters" id="filters" autocomplete="off">
+            <label class="search">
+              <span class="visually-hidden">Nombre del restaurante</span>
+              <input type="search" name="name" placeholder="Busca un restaurante por su nombre">
+            </label>
+
+            <fieldset class="chips" aria-label="Distrito">
+              <legend>Distrito</legend>
+              <div class="chip-row" data-multi="borough"></div>
+            </fieldset>
+
+            <div class="field-row">
+              <label class="field">Calle
+                <input type="text" name="street" placeholder="Broadway, 5 Avenue…">
+              </label>
+              <label class="field field-narrow">Código postal
+                <input type="text" name="zipcode" inputmode="numeric" maxlength="5" placeholder="10001" list="zipcodes">
+                <datalist id="zipcodes"></datalist>
+              </label>
+            </div>
+
+            <div class="field">
+              <label for="cuisine-input">Tipo de cocina</label>
+              <div class="tag-input" data-tags="cuisine">
+                <input id="cuisine-input" type="text" placeholder="Italian, Chinese, Pizza…" list="cuisines">
+              </div>
+              <datalist id="cuisines"></datalist>
+            </div>
+
+            <fieldset class="chips" aria-label="Nota de la última inspección">
+              <legend>Nota actual</legend>
+              <div class="chip-row" data-multi="last_grade">
+                <button type="button" class="chip chip-grade" data-value="A" aria-pressed="false"><span class="g g-A">A</span>A</button>
+                <button type="button" class="chip chip-grade" data-value="B" aria-pressed="false"><span class="g g-B">B</span>B</button>
+                <button type="button" class="chip chip-grade" data-value="C" aria-pressed="false"><span class="g g-C">C</span>C</button>
+                <button type="button" class="chip chip-grade" data-value="Z" aria-pressed="false"><span class="g g-Z">Z</span>Pendiente</button>
+              </div>
+            </fieldset>
+
+            <details class="more-filters">
+              <summary>Más filtros</summary>
+              <div class="field-row">
+                <label class="field">Media máxima
+                  <input type="number" name="max_avg_score" min="0" step="1" placeholder="Ej. 10">
+                </label>
+                <label class="field">Media mínima
+                  <input type="number" name="min_avg_score" min="0" step="1">
+                </label>
+                <label class="field">Mín. inspecciones
+                  <input type="number" name="min_inspections" min="0" step="1">
+                </label>
+              </div>
+              <p class="hint">En Nueva York una puntuación más baja es mejor: son puntos por infracciones.</p>
+              <p class="subhead">Alguna inspección que cumpla todo esto</p>
+              <div class="field-row">
+                <label class="field">Nota
+                  <select name="grade">
+                    <option value="">Cualquiera</option>
+                    <option>A</option><option>B</option><option>C</option>
+                    <option value="Z">Z (pendiente)</option><option value="P">P (reapertura)</option>
+                  </select>
+                </label>
+                <label class="field">Desde
+                  <input type="date" name="inspected_from">
+                </label>
+                <label class="field">Hasta
+                  <input type="date" name="inspected_to">
+                </label>
+              </div>
+              <div class="field-row">
+                <label class="field">Puntos mín.
+                  <input type="number" name="min_score" min="0">
+                </label>
+                <label class="field">Puntos máx.
+                  <input type="number" name="max_score" min="0">
+                </label>
+                <label class="field">Palabras clave
+                  <input type="text" name="q" placeholder="pizza brooklyn">
+                </label>
+              </div>
+            </details>
+
+            <div class="list-toolbar">
+              <p class="result-count" id="result-count" aria-live="polite"></p>
+              <label class="sort">
+                <span class="visually-hidden">Ordenar por</span>
+                <select name="sort_by" id="sort-by">
+                  <option value="name">Nombre</option>
+                  <option value="avg_score">Puntuación media</option>
+                  <option value="inspections">Nº de inspecciones</option>
+                  <option value="borough">Distrito</option>
+                  <option value="cuisine">Cocina</option>
+                  <option value="relevance">Relevancia</option>
+                </select>
+              </label>
+              <button type="button" class="btn btn-icon" id="sort-order" aria-label="Orden ascendente" title="Cambiar orden">↑</button>
+            </div>
+            <div class="toolbar-secondary">
+              <button type="button" class="btn btn-ghost btn-small" id="near-toggle" aria-pressed="false">Buscar cerca de un punto</button>
+              <select id="near-radius" class="btn-small" aria-label="Distancia">
+                <option value="250">250 m</option>
+                <option value="500" selected>500 m</option>
+                <option value="1000">1 km</option>
+                <option value="2000">2 km</option>
+              </select>
+              <button type="reset" class="btn btn-ghost btn-small" id="filters-reset">Quitar filtros</button>
+            </div>
+          </form>
+
+          <ol class="results" id="results" aria-label="Resultados"></ol>
+          <nav class="pager" id="pager" aria-label="Páginas"></nav>
+        </div>
+
+        <div class="panel-pane" id="pane-detail" hidden></div>
+      </aside>
+
+      <div class="map-wrap">
+        <div id="map" role="region" aria-label="Mapa de restaurantes"></div>
+        <p class="map-status" id="map-status" aria-live="polite"></p>
+        <p class="map-help" id="map-help" hidden>Haz clic en el mapa para buscar restaurantes alrededor de ese punto.</p>
+      </div>
+    </section>
+
+    <section class="view view-page" id="view-rankings" hidden aria-label="Rankings"></section>
+    <section class="view view-page" id="view-admin" hidden aria-label="Administración"></section>
+  </main>
+
+  <dialog class="modal" id="login-dialog" aria-labelledby="login-title">
+    <form method="dialog" id="login-form" class="modal-body">
+      <h2 id="login-title">Acceso administrador</h2>
+      <p class="muted">Sólo el administrador puede crear, editar y borrar restaurantes.</p>
+      <label class="field">Usuario
+        <input name="username" autocomplete="username" required>
+      </label>
+      <label class="field">Contraseña
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p class="form-error" id="login-error" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" value="cancel" id="login-cancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="login-submit">Iniciar sesión</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="confirm-dialog" aria-labelledby="confirm-title">
+    <form method="dialog" class="modal-body" id="confirm-form">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text"></p>
+      <label class="field" id="confirm-type-wrap" hidden><span id="confirm-type-label"></span>
+        <input id="confirm-type" autocomplete="off">
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="confirm-cancel">Cancelar</button>
+        <button type="submit" class="btn btn-danger" id="confirm-ok"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
